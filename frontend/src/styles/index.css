@@ -1,0 +1,96 @@
+@import 'tailwindcss';
+
+/* Overpass is drawn from Highway Gothic, the lettering on US road signs. */
+@theme {
+  --font-sans: 'Overpass', system-ui, sans-serif;
+  --color-ink: #16202c;
+  --color-muted: #55616f;
+  --color-line: #d5dbe2;
+  --color-canvas: #eef1f4;
+  --color-sign: #0b5b43;
+  --color-link: #1f56c4;
+  --color-alarm: #a3122a;
+}
+
+@layer base {
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-variant-numeric: tabular-nums;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-link);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .field {
+    @apply w-full rounded border border-[#8a96a3] bg-white px-3 py-2 text-base leading-6 placeholder:text-[#75808c];
+  }
+  .field[aria-invalid='true'] {
+    @apply border-alarm;
+  }
+
+  /* A highway guide sign: a flat panel with an inset white border. */
+  .sign {
+    @apply rounded-xl p-1.5 text-white;
+  }
+  .sign > * {
+    @apply rounded-lg border-2 border-white;
+  }
+
+  .unknown-weather {
+    background: repeating-linear-gradient(135deg, #aeb6c0 0 3px, #e3e7eb 3px 6px);
+  }
+
+  .hour-slider {
+    @apply m-0 block h-7 w-full appearance-none bg-transparent;
+  }
+  .hour-slider::-webkit-slider-runnable-track {
+    @apply h-1.5 rounded-full bg-[#c3cbd4];
+  }
+  .hour-slider::-moz-range-track {
+    @apply h-1.5 rounded-full bg-[#c3cbd4];
+  }
+  .hour-slider::-webkit-slider-thumb {
+    @apply -mt-[7px] h-5 w-5 appearance-none rounded-full border-2 border-white bg-ink;
+  }
+  .hour-slider::-moz-range-thumb {
+    @apply h-4 w-4 rounded-full border-2 border-white bg-ink;
+  }
+}
+
+/* Leaflet */
+.leaflet-container {
+  font-family: var(--font-sans);
+  background: #dfe5ea;
+}
+.leaflet-tile-pane {
+  filter: grayscale(0.75) brightness(1.06) contrast(0.92); /* keep the data in front */
+}
+.heat-pane {
+  pointer-events: none;
+}
+.map-label {
+  @apply rounded border-0 bg-white px-1.5 py-0.5 text-xs font-bold text-ink shadow;
+}
+.map-label::before {
+  display: none;
+}
+.leaflet-popup-content {
+  margin: 14px 16px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
