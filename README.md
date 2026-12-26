@@ -68,6 +68,10 @@ Tests make no network calls. Parser tests use trimmed copies of real OSRM and Op
 
 ## Architecture
 
+In production everything is **one web service on one domain**. Django serves the built React app at `/`
+and the API under `/api/`, so the browser never calls a second host. Locally, Vite serves the page on port
+5173 and Django the API on port 8000.
+
 ```text
 React (Vite)  ->  Django REST API  ->  geocoding   Open-Meteo Geocoding, or Mapbox
                                    ->  routing     OSRM, or Mapbox Directions
@@ -85,7 +89,7 @@ Planning a trip runs these steps (`backend/planning/service.py`):
 
 ```text
 backend/
-  config/            settings, URLs
+  config/            settings, URLs, serving the built React app
   common/            errors, HTTP client, timezones
   routing/           providers, normalizing, corridor search, checkpoints, geocoding
   weather/           provider, unit conversion, batching and caching
@@ -97,10 +101,12 @@ frontend/src/
   components/        form, cards, slider, details; map/ holds the map and heatmap
   hooks/  services/  utils/  types/  styles/  test/
 docs/                deployment guide, walkthrough outline
+Dockerfile           builds React, then the Django image that serves it
+render.yaml          the single Render service
 ```
 
 **Stack:** Django 5.2, Django REST Framework, React 19, TypeScript, Vite, Tailwind CSS, Leaflet with
-React Leaflet, Pytest, Vitest and React Testing Library.
+React Leaflet, WhiteNoise, Gunicorn, Docker, Pytest, Vitest and React Testing Library.
 
 ## How risk is calculated
 
@@ -255,4 +261,6 @@ available.
 
 ## Deployment
 
-See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+The whole application runs as one Render web service, defined by `render.yaml` and `Dockerfile`. No API key
+is needed. Details, environment variables and troubleshooting are in
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).

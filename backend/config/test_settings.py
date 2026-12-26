@@ -9,6 +9,7 @@ os.environ.update(
     GEOCODING_PROVIDER="open_meteo",
     CORRIDOR_SEARCH_ENABLED="True",
     WEATHER_MAX_LOCATIONS="400",
+    CORS_ALLOWED_ORIGINS="http://localhost:5173",
 )
 
 from config.settings import *  # noqa: E402, F403

@@ -5,4 +5,5 @@ python-dotenv>=1.1,<2
 requests>=2.32,<3
 tzdata>=2025.2
 tzfpy>=1.0,<3
+whitenoise>=6.9,<7
 gunicorn>=23,<27; sys_platform != "win32"

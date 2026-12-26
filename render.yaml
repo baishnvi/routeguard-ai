@@ -1,23 +1,20 @@
-# Render blueprint for the backend. See docs/DEPLOYMENT.md.
+# Render blueprint: one public web service for the whole application. See docs/DEPLOYMENT.md.
 services:
   - type: web
-    name: weather-aware-truck-routing-api
-    runtime: python
+    name: routeguard-ai
+    runtime: docker
     plan: free
-    rootDir: backend
-    buildCommand: pip install -r requirements.txt
-    # One worker, because the forecast cache lives in process memory. Threads handle concurrency.
-    startCommand: python manage.py migrate && gunicorn config.wsgi --workers 1 --threads 8 --timeout 120
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     healthCheckPath: /api/health/
+    # The build and start commands are in the Dockerfile. Render sets PORT and
+    # RENDER_EXTERNAL_HOSTNAME, and the second is added to ALLOWED_HOSTS.
     envVars:
-      - key: PYTHON_VERSION
-        value: 3.13.5
       - key: DEBUG
         value: "False"
       - key: DJANGO_SECRET_KEY
         generateValue: true
-      - key: CORS_ALLOWED_ORIGINS
-        sync: false # Render asks for it: the frontend URL, e.g. https://my-app.vercel.app
       - key: ROUTING_PROVIDER
         value: osrm
       - key: GEOCODING_PROVIDER

@@ -1,60 +1,76 @@
 # Deployment
 
-The backend goes to Render and the frontend to Vercel or Netlify. Push the repository to GitHub first.
+The application is **one Render web service with one public URL**.
 
-## 1. Backend on Render
+| Address          | Served by                                                                  |
+| ---------------- | -------------------------------------------------------------------------- |
+| `/`              | The built React app, through WhiteNoise                                    |
+| `/assets/...`    | Its JavaScript, CSS and fonts, compressed and cached for good              |
+| `/api/...`       | Django REST Framework                                                      |
+| `/api/health/`   | Health check                                                               |
+| anything else    | The React app again, so refreshing or sharing an address never gives a 404 |
 
-1. In Render, choose **New > Blueprint** and select the repository. It reads `render.yaml`.
-2. When asked for `CORS_ALLOWED_ORIGINS`, enter the frontend URL. If you do not have one yet, enter
-   `https://example.com` and correct it in step 3.
-3. After the deploy, open `https://<your-service>.onrender.com/api/health/`. It should show
-   `"status": "ok"`.
+The page calls `/api` on its own domain, so there is no API URL to configure and no CORS setup.
 
-To set it up by hand, or on another host, copy the build and start commands from `render.yaml`.
+## How it is built
 
-| Variable               | Production value                                                        |
-| ---------------------- | ----------------------------------------------------------------------- |
-| `DEBUG`                | `False`                                                                 |
-| `DJANGO_SECRET_KEY`    | A long random value. The blueprint generates one                        |
-| `ALLOWED_HOSTS`        | The backend's host name, without `https://`. Render's is added for you  |
-| `CORS_ALLOWED_ORIGINS` | The exact frontend origin, with `https://` and no slash at the end      |
-| `MAPBOX_ACCESS_TOKEN`  | Only with the Mapbox providers. Set it in the host's dashboard          |
+`Dockerfile` has two stages:
 
-## 2. Frontend on Vercel or Netlify
+1. **Node 22** runs `npm ci` and `npm run build`.
+2. **Python 3.13** installs `requirements.txt`, copies the built frontend in and compresses it. When the
+   container starts, it runs the migrations and then Gunicorn on Render's `PORT`.
 
-| Setting              | Value                                             |
-| -------------------- | ------------------------------------------------- |
-| Root/base directory  | `frontend`                                        |
-| Build command        | `npm run build`                                   |
-| Output directory     | `dist` (on Netlify: `frontend/dist`)              |
-| `VITE_API_BASE_URL`  | `https://<your-service>.onrender.com/api`         |
+Docker is used because the build needs both Node.js and Python, and this fixes the version of each.
 
-Vite puts `VITE_API_BASE_URL` into the bundle at build time, so redeploy after changing it.
+## Deploy
 
-## 3. Connect them
+1. In the Render dashboard, choose **New > Blueprint** and select this repository. Render reads `render.yaml`.
+2. Choose **Apply**. There is nothing to fill in.
+3. When the deploy is live, open `/api/health/` on the service's address. It should show `"status": "ok"`.
 
-Set `CORS_ALLOWED_ORIGINS` on the backend to the real frontend URL and let it redeploy. Then plan a trip on
-the hosted site.
+Later pushes to `main` deploy by themselves.
 
-## Good to know
+## Environment variables
 
-- **HTTPS.** With `DEBUG=False`, Django redirects HTTP to HTTPS and trusts the host's
-  `X-Forwarded-Proto` header. Both hosts provide certificates.
-- **One worker.** The forecast cache is in process memory, so the start command uses one worker with eight
-  threads. Before adding workers, configure a shared cache such as Redis in `CACHES`.
-- **Storage.** Planned routes are kept in SQLite for 24 hours. Losing the file on a redeploy only means
-  planning the trip again.
-- **Sleeping service.** A free Render service sleeps when idle, so the first request can take about a
-  minute. Open the health URL before a demo.
+`render.yaml` sets everything the service needs.
+
+| Variable                                  | Value         | Notes                                        |
+| ----------------------------------------- | ------------- | -------------------------------------------- |
+| `DEBUG`                                   | `False`       |                                              |
+| `DJANGO_SECRET_KEY`                       | generated     | Created by Render, never in the repository   |
+| `ROUTING_PROVIDER`                        | `osrm`        | No key                                       |
+| `GEOCODING_PROVIDER`                      | `open_meteo`  | No key                                       |
+| `PORT`, `RENDER_EXTERNAL_HOSTNAME`        | set by Render | The host name is added to `ALLOWED_HOSTS`    |
+| `ALLOWED_HOSTS`                           | not set       | Add your own domain here if you attach one   |
+| `MAPBOX_ACCESS_TOKEN`                     | not set       | Only if you switch to the Mapbox providers   |
+| `WEATHER_API_KEY`, `WEATHER_API_BASE_URL` | not set       | Only for a paid Open-Meteo plan              |
+
+## Run the same image locally
+
+```powershell
+docker build -t routeguard-ai .
+docker run --rm -p 10000:10000 -e DEBUG=True routeguard-ai
+```
+
+Open http://localhost:10000. `DEBUG=True` turns off the redirect to HTTPS, which a local container cannot serve.
+
+## Known limitations
+
+- **Sleeping service.** A free Render service sleeps when idle, so the first visit can take about a minute.
+  Open the site shortly before a demo.
+- **Storage.** Planned routes are kept in SQLite inside the container for up to 24 hours. A restart clears them,
+  and planning the trip again brings them back. No database service is needed.
+- **One worker.** The forecast cache is in process memory, so there is one worker with eight threads. Before
+  adding workers, set up a shared cache such as Redis in `CACHES`.
 - **Shared IP limits.** Open-Meteo warns that apps on hosts such as Render may reach the free limit early,
-  because the address is shared. If forecasts show as unavailable, wait a few minutes, or use a paid
-  Open-Meteo key through `WEATHER_API_KEY` and `WEATHER_API_BASE_URL`.
+  because the address is shared. If forecasts show as unavailable, wait a few minutes.
+- **Public routing server.** The OSRM demo server has no uptime guarantee.
 
 ## If something fails
 
-| Symptom                                     | Likely cause                                                    |
-| ------------------------------------------- | --------------------------------------------------------------- |
-| "Cannot reach the routing server"           | Wrong `VITE_API_BASE_URL`, or a CORS origin that does not match |
-| `400 Bad Request` from every backend URL    | Host name missing from `ALLOWED_HOSTS`                          |
-| Backend stops at start with a key error     | `DJANGO_SECRET_KEY` is not set                                  |
-| Red banner that names a variable            | That variable is missing or has an unknown value                |
+| Symptom                                  | Likely cause                                                  |
+| ---------------------------------------- | ------------------------------------------------------------- |
+| `400 Bad Request` on every page          | A custom domain that is missing from `ALLOWED_HOSTS`          |
+| Service stops at start with a key error  | `DJANGO_SECRET_KEY` is not set                                |
+| "The frontend is not built"              | The service is not using the `Dockerfile`                     |
+| Red banner that names a variable         | That variable is missing or has an unknown value              |

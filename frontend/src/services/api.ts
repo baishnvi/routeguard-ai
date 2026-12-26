@@ -1,9 +1,8 @@
 import type { CorridorForecast, Health, Place, PlanInput, TripPlan } from '../types/api';
 
-const BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api').replace(
-  /\/$/,
-  '',
-);
+// Built app: same origin, because Django serves both. Vite dev server: the local backend.
+const DEFAULT_BASE_URL = import.meta.env.PROD ? '/api' : 'http://127.0.0.1:8000/api';
+const BASE_URL = (import.meta.env.VITE_API_BASE_URL || DEFAULT_BASE_URL).replace(/\/$/, '');
 
 export class ApiError extends Error {
   constructor(

@@ -41,9 +41,11 @@ if render_host := env("RENDER_EXTERNAL_HOSTNAME"):  # set automatically by Rende
 INSTALLED_APPS = ["corsheaders", "rest_framework", "planning"]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.middleware.gzip.GZipMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
@@ -65,13 +67,28 @@ CACHES = {
     }
 }
 
+# --- Frontend ---------------------------------------------------------------
+# In production Django serves the built React app itself, so page and API share one origin.
+# Locally the folder may not exist: Vite serves the page on port 5173 instead.
+FRONTEND_DIST = BASE_DIR.parent / "frontend" / "dist"
+WHITENOISE_ROOT = FRONTEND_DIST if FRONTEND_DIST.is_dir() else None
+WHITENOISE_INDEX_FILE = True  # "/" is index.html
+WHITENOISE_MAX_AGE = 0  # always revalidate index.html, so a new deploy shows at once
+# Vite puts a content hash in every file name under /assets/, so those can be cached for good.
+WHITENOISE_IMMUTABLE_FILE_TEST = r"^/assets/.+-[\w-]{8}\.\w+$"
+
 # --- HTTP / security --------------------------------------------------------
+# Only the Vite dev server is another origin. Production needs no CORS origins.
 CORS_ALLOWED_ORIGINS = env_list(
-    "CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
+    "CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173" if DEBUG else ""
 )
+# Django's default ("same-origin") hides the Referer header from OpenStreetMap's tile servers,
+# whose usage policy requires it. This is the browsers' own default.
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", True)
+    SECURE_REDIRECT_EXEMPT = [r"^api/health/$"]  # the platform probes this over plain HTTP
     SECURE_HSTS_SECONDS = 3600
 
 REST_FRAMEWORK = {
